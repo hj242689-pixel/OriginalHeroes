@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "package": "com.originalheroes.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "originalheroes.refmap.json",
+  "client": [
+    "HumanoidModelMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
