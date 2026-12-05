@@ -24,8 +24,8 @@ import net.minecraft.util.Mth;
 
 /** Suit over the player skin plus one 3D gear piece per hero. */
 public class SuitLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
-    private final HumanoidModel<AbstractClientPlayer> suit = new HumanoidModel<>(
-            LayerDefinition.create(HumanoidModel.createMesh(new CubeDeformation(0.3F), 0), 64, 64).bakeRoot());
+    private static final HumanoidModel<AbstractClientPlayer> SUIT = new HumanoidModel<>(
+            LayerDefinition.create(HumanoidModel.createMesh(new CubeDeformation(0.52F), 0), 64, 64).bakeRoot());
 
     private final ModelPart thrusters = part(CubeListBuilder.create().texOffs(0, 0)
             .addBox(-3.5F, 1, 2.3F, 2, 7, 2).addBox(1.5F, 1, 2.3F, 2, 7, 2).addBox(-1.5F, 3, 2.3F, 3, 2, 1));
@@ -33,7 +33,7 @@ public class SuitLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<Abs
             .addBox(-2, 3, 2.3F, 4, 5, 3).addBox(-1, 1, 3, 2, 2, 1));
     private final ModelPart spool = part(CubeListBuilder.create().texOffs(0, 0)
             .addBox(-3, -3, -1, 6, 6, 2).addBox(-1, -1, 1, 2, 2, 1));
-    private final ModelPart claws = part(CubeListBuilder.create().texOffs(0, 0)
+    private static final ModelPart CLAWS = part(CubeListBuilder.create().texOffs(0, 0)
             .addBox(-1.8F, 0, -1.8F, 0.6F, 6, 0.6F).addBox(-1.8F, 0, -0.3F, 0.6F, 7, 0.6F)
             .addBox(-1.8F, 0, 1.2F, 0.6F, 6, 0.6F));
 
@@ -57,10 +57,10 @@ public class SuitLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<Abs
         Hero h = ClientData.hero(player);
         if (h == Hero.NONE || player.isInvisible()) return;
 
-        getParentModel().copyPropertiesTo(suit);
-        suit.hat.visible = false;
+        getParentModel().copyPropertiesTo(SUIT);
+        SUIT.hat.visible = false;
         VertexConsumer vc = buffer.getBuffer(RenderType.entityCutoutNoCull(texture(h.id)));
-        suit.renderToBuffer(pose, vc, light, OverlayTexture.NO_OVERLAY, 1, 1, 1, 1);
+        SUIT.renderToBuffer(pose, vc, light, OverlayTexture.NO_OVERLAY, 1, 1, 1, 1);
 
         VertexConsumer gear = buffer.getBuffer(RenderType.entityCutoutNoCull(texture("gear_" + h.id)));
         ClientData.State s = ClientData.get(player);
@@ -89,12 +89,24 @@ public class SuitLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<Abs
         pose.popPose();
     }
 
-    private void drawClaws(PoseStack pose, VertexConsumer vc, int light, ModelPart arm, float side, float length) {
+    /** Draws suit sleeve and claws over a first person arm. */
+    public static void firstPersonArm(PoseStack pose, MultiBufferSource buffer, int light, Hero h,
+                                      ModelPart skinArm, boolean right, float clawLength) {
+        ModelPart sleeve = right ? SUIT.rightArm : SUIT.leftArm;
+        sleeve.copyFrom(skinArm);
+        sleeve.render(pose, buffer.getBuffer(RenderType.entityCutoutNoCull(texture(h.id))), light, OverlayTexture.NO_OVERLAY);
+        if (h == Hero.VAJRA) {
+            drawClaws(pose, buffer.getBuffer(RenderType.entityCutoutNoCull(texture("gear_vajra"))), light,
+                    skinArm, right ? -1.0F : 1.0F, clawLength);
+        }
+    }
+
+    private static void drawClaws(PoseStack pose, VertexConsumer vc, int light, ModelPart arm, float side, float length) {
         pose.pushPose();
         arm.translateAndRotate(pose);
-        pose.translate(side < 0 ? -0.05F : 0.2F, 0.55F, 0);
+        pose.translate(side < 0 ? -0.05F : 0.2F, 0.66F, 0);
         pose.scale(1, length, 1);
-        claws.render(pose, vc, light, OverlayTexture.NO_OVERLAY);
+        CLAWS.render(pose, vc, light, OverlayTexture.NO_OVERLAY);
         pose.popPose();
     }
 }

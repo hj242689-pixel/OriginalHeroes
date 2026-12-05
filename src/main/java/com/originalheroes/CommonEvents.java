@@ -47,6 +47,7 @@ public class CommonEvents {
     public static void tick(TickEvent.PlayerTickEvent e) {
         if (e.phase != TickEvent.Phase.END || !(e.player instanceof ServerPlayer p)) return;
         Hero h = HeroData.hero(p);
+        Abilities.tickLeap(p);
 
         // Flight for Surya. Only remove flight that this mod gave.
         boolean granted = HeroData.tag(p).getBoolean("flight_granted");

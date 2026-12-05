@@ -15,7 +15,8 @@ import org.lwjgl.glfw.GLFW;
 @Mod.EventBusSubscriber(modid = HeroMod.ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public class ClientSetup {
     public static final KeyMapping[] ABILITY = {
-            key("ability1", GLFW.GLFW_KEY_R), key("ability2", GLFW.GLFW_KEY_V), key("ability3", GLFW.GLFW_KEY_G)};
+            key("ability1", GLFW.GLFW_KEY_R), key("ability2", GLFW.GLFW_KEY_V), key("ability3", GLFW.GLFW_KEY_G),
+            key("ability4", GLFW.GLFW_KEY_Z), key("ability5", GLFW.GLFW_KEY_B)};
     public static final KeyMapping QUEST = key("quest", GLFW.GLFW_KEY_H);
 
     private static KeyMapping key(String name, int code) {

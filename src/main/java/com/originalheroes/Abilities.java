@@ -1,6 +1,10 @@
 package com.originalheroes;
 
 import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.level.BlockEvent;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -19,7 +23,8 @@ import net.minecraft.world.phys.Vec3;
 
 public final class Abilities {
     // Animation ids, used by the client model.
-    public static final int ANIM_STRIKE = 1, ANIM_THROW = 2, ANIM_BURST = 3, ANIM_PULL = 4, ANIM_TRANSFORM = 5;
+    public static final int ANIM_STRIKE = 1, ANIM_THROW = 2, ANIM_BURST = 3, ANIM_PULL = 4, ANIM_TRANSFORM = 5,
+            ANIM_SPIN = 6, ANIM_IMPALE = 7, ANIM_LEAP = 8;
 
     public static void transform(ServerPlayer p, Hero hero) {
         HeroData.setHero(p, hero);
@@ -49,11 +54,11 @@ public final class Abilities {
         }
     }
 
-    /** slot is 1, 2 or 3. A slot unlocks at the same hero level. */
+    /** Slots 1-3 unlock at the same level. Vajra also has slot 4 (level 2) and 5 (level 3). */
     public static void use(ServerPlayer p, int slot) {
         Hero h = HeroData.hero(p);
-        if (h == Hero.NONE || slot < 1 || slot > 3 || p.isSpectator()) return;
-        if (HeroData.level(p, h) < slot) {
+        if (h == Hero.NONE || slot < 1 || slot > (h == Hero.VAJRA ? 5 : 3) || p.isSpectator()) return;
+        if (HeroData.level(p, h) < (slot > 3 ? slot - 2 : slot)) {
             p.displayClientMessage(Component.translatable("msg.originalheroes.locked", slot), true);
             return;
         }
@@ -79,6 +84,7 @@ public final class Abilities {
 
     private static void surya(ServerPlayer p, int slot) {
         if (slot == 1) {            // sun dash
+            tunnel(p);
             launch(p, p.getLookAngle().scale(2.0));
             near(p, 3.5).forEach(e -> hit(p, e, 8, 1.0));
             particles(p, ParticleTypes.FLAME, p.position().add(0, 1, 0), 40, 0.4);
@@ -86,6 +92,7 @@ public final class Abilities {
         } else if (slot == 2) {     // ground slam
             near(p, 6).forEach(e -> hit(p, e, 10, 1.6));
             particles(p, ParticleTypes.EXPLOSION, p.position(), 12, 2.5);
+            crater(p);
             finish(p, SoundEvents.GENERIC_EXPLODE, ANIM_BURST);
         } else {                    // sun beam
             LivingEntity target = beam(p, ParticleTypes.FLAME, 32);
@@ -140,14 +147,72 @@ public final class Abilities {
         } else if (slot == 2) {     // claw spin
             near(p, 4.5).forEach(e -> hit(p, e, 12, 1.0));
             particles(p, ParticleTypes.SWEEP_ATTACK, p.position().add(0, 1, 0), 24, 2.0);
-            finish(p, SoundEvents.PLAYER_ATTACK_SWEEP, ANIM_BURST);
-        } else {                    // fury
+            finish(p, SoundEvents.PLAYER_ATTACK_SWEEP, ANIM_SPIN);
+        } else if (slot == 3) {     // fury
             effect(p, MobEffects.DAMAGE_BOOST, 300, 1);
             effect(p, MobEffects.MOVEMENT_SPEED, 300, 1);
             effect(p, MobEffects.REGENERATION, 300, 2);
             particles(p, ParticleTypes.ANGRY_VILLAGER, p.position().add(0, 1.5, 0), 20, 0.7);
             finish(p, SoundEvents.RAVAGER_ROAR, ANIM_BURST);
+        } else if (slot == 4) {     // impale: drive both claws into one target and pin it
+            LivingEntity target = beam(p, ParticleTypes.CRIT, 6);
+            if (target != null) {
+                hit(p, target, 14, 0);
+                effect(target, MobEffects.MOVEMENT_SLOWDOWN, 60, 6);
+                particles(p, ParticleTypes.DAMAGE_INDICATOR, target.position().add(0, target.getBbHeight() / 2, 0), 20, 0.3);
+            }
+            finish(p, SoundEvents.TRIDENT_HIT, ANIM_IMPALE);
+        } else {                    // leap: jump, then strike the ground on landing
+            Vec3 look = p.getLookAngle();
+            launch(p, new Vec3(look.x * 1.1, 0.9, look.z * 1.1));
+            HeroData.tag(p).putLong("leap_start", p.level().getGameTime());
+            finish(p, SoundEvents.PLAYER_ATTACK_STRONG, ANIM_LEAP);
         }
+    }
+
+    /** Called every tick: finishes the leap move when the player lands. */
+    public static void tickLeap(ServerPlayer p) {
+        long start = HeroData.tag(p).getLong("leap_start");
+        if (start == 0) return;
+        long passed = p.level().getGameTime() - start;
+        if (passed < 0 || passed > 100) {
+            HeroData.tag(p).putLong("leap_start", 0);
+        } else if (passed > 6 && p.onGround()) {
+            HeroData.tag(p).putLong("leap_start", 0);
+            near(p, 6).forEach(e -> hit(p, e, 12, 1.4));
+            particles(p, ParticleTypes.EXPLOSION, p.position(), 8, 2.0);
+            finish(p, SoundEvents.GENERIC_EXPLODE, ANIM_STRIKE);
+        }
+    }
+
+    /** Breaks a tunnel in the look direction, never below the feet when looking level. */
+    private static void tunnel(ServerPlayer p) {
+        Vec3 look = p.getLookAngle();
+        for (int i = 1; i <= 10; i++) {
+            BlockPos center = BlockPos.containing(p.position().add(look.scale(i)).add(0, 0.1, 0));
+            for (BlockPos pos : BlockPos.betweenClosed(center.offset(-1, 0, -1), center.offset(1, 2, 1))) {
+                smash(p, pos.immutable());
+            }
+        }
+    }
+
+    private static void crater(ServerPlayer p) {
+        BlockPos feet = p.blockPosition();
+        for (BlockPos pos : BlockPos.betweenClosed(feet.offset(-3, -2, -3), feet.offset(3, -1, 3))) {
+            int dx = pos.getX() - feet.getX(), dz = pos.getZ() - feet.getZ();
+            if (dx * dx + dz * dz <= 9) smash(p, pos.immutable());
+        }
+    }
+
+    /** Skips bedrock, obsidian, liquids, chests and protected areas. */
+    private static void smash(ServerPlayer p, BlockPos pos) {
+        ServerLevel level = (ServerLevel) p.level();
+        BlockState state = level.getBlockState(pos);
+        float hardness = state.getDestroySpeed(level, pos);
+        if (state.isAir() || hardness < 0 || hardness >= 50 || state.hasBlockEntity()) return;
+        if (!p.mayBuild() || !level.mayInteract(p, pos)) return;
+        if (MinecraftForge.EVENT_BUS.post(new BlockEvent.BreakEvent(level, pos, state, p))) return;
+        level.destroyBlock(pos, !p.isCreative(), p);
     }
 
     private static List<LivingEntity> near(ServerPlayer p, double radius) {

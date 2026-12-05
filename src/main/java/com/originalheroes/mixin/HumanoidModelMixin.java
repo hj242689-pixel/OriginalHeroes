@@ -26,7 +26,7 @@ public class HumanoidModelMixin {
     @Inject(method = "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V", at = @At("TAIL"))
     private void originalheroes$pose(LivingEntity entity, float limbSwing, float limbSwingAmount,
                                      float age, float headYaw, float headPitch, CallbackInfo ci) {
-        if (!(entity instanceof Player) || ClientData.preview != null) return;
+        if (!(entity instanceof Player) || ClientData.preview != null || ClientData.firstPerson) return;
         ClientData.State s = ClientData.get(entity);
         if (s.hero == Hero.NONE) return;
         boolean air = !entity.onGround() && !entity.isInWater();
@@ -47,13 +47,21 @@ public class HumanoidModelMixin {
             originalheroes$set(leftLeg, -0.5F + swing, 0, 0);
         }
 
+        // Vajra attacks with both hands.
+        if (s.hero == Hero.VAJRA && entity.swinging && entity.getMainHandItem().isEmpty()) {
+            float swing = Mth.sin(entity.getAttackAnim(age - entity.tickCount) * Mth.PI);
+            originalheroes$set(rightArm, -1.7F * swing, -0.6F * swing, 0);
+            originalheroes$set(leftArm, -1.7F * swing, 0.6F * swing, 0);
+        }
+
         float time = age - s.animStart;
-        float length = s.anim == Abilities.ANIM_TRANSFORM ? 40 : 14;
+        float length = ClientData.length(s.anim);
         if (s.anim == 0 || time < 0 || time > length) return;
         float wave = Mth.sin(time / length * Mth.PI);
         if (s.anim == Abilities.ANIM_STRIKE) {
-            originalheroes$set(rightArm, -1.6F * wave, -0.3F * wave, 0);
-            originalheroes$set(leftArm, 0.8F * wave, 0, 0);
+            originalheroes$set(rightArm, -1.6F * wave, -0.5F * wave, 0);
+            if (s.hero == Hero.VAJRA) originalheroes$set(leftArm, -1.6F * wave, 0.5F * wave, 0);
+            else originalheroes$set(leftArm, 0.8F * wave, 0, 0);
         } else if (s.anim == Abilities.ANIM_THROW) {
             originalheroes$set(rightArm, -3.0F + time / length * 2.2F, 0, 0);
         } else if (s.anim == Abilities.ANIM_BURST) {
@@ -62,6 +70,21 @@ public class HumanoidModelMixin {
         } else if (s.anim == Abilities.ANIM_PULL) {
             originalheroes$set(rightArm, -2.5F * wave, 0, 0);
             originalheroes$set(leftArm, -2.0F * wave, 0, 0);
+        } else if (s.anim == Abilities.ANIM_SPIN) {
+            originalheroes$set(rightArm, 0, 0, 1.57F);
+            originalheroes$set(leftArm, 0, 0, -1.57F);
+        } else if (s.anim == Abilities.ANIM_IMPALE) {
+            float t = time / length;
+            float x = t < 0.3F ? 0.8F * t / 0.3F : t < 0.45F ? 0.8F - (t - 0.3F) / 0.15F * 2.4F : -1.6F;
+            originalheroes$set(rightArm, x, -0.15F, 0);
+            originalheroes$set(leftArm, x, 0.15F, 0);
+            originalheroes$set(rightLeg, -0.6F * wave, 0, 0);
+            originalheroes$set(leftLeg, 0.6F * wave, 0, 0);
+        } else if (s.anim == Abilities.ANIM_LEAP) {
+            float t = time / length;
+            float x = t < 0.6F ? -2.9F : -2.9F + (t - 0.6F) / 0.4F * 2.4F;
+            originalheroes$set(rightArm, x, 0, 0);
+            originalheroes$set(leftArm, x, 0, 0);
         } else if (s.anim == Abilities.ANIM_TRANSFORM) {
             originalheroes$set(rightArm, 0, 0, 2.8F * wave);
             originalheroes$set(leftArm, 0, 0, -2.8F * wave);

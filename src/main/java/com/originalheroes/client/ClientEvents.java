@@ -62,6 +62,10 @@ public class ClientEvents {
             pose.mulPose(Axis.YP.rotationDegrees(yaw));
             pose.translate(0, -0.9, 0);
         }
+        float t = ClientData.progress(player, e.getPartialTick());
+        if (ClientData.preview == null && t >= 0 && ClientData.get(player).anim == com.originalheroes.Abilities.ANIM_SPIN) {
+            pose.mulPose(Axis.YP.rotationDegrees(t * 720));
+        }
     }
 
     @SubscribeEvent

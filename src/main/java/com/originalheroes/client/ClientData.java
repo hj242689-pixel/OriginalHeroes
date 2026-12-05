@@ -17,6 +17,26 @@ public final class ClientData {
     private static final Map<Integer, State> STATES = new HashMap<>();
     /** Used by the select screen to show each hero on the player model. */
     public static Hero preview = null;
+    /** True while the first person arms are drawn, so body poses are not applied to them. */
+    public static boolean firstPerson = false;
+
+    /** Animation length in ticks. */
+    public static float length(int anim) {
+        return switch (anim) {
+            case 5 -> 40;
+            case 6 -> 20;
+            case 7, 8 -> 24;
+            default -> 14;
+        };
+    }
+
+    /** 0..1 progress of the running ability animation, or -1 if none. */
+    public static float progress(Entity e, float partialTick) {
+        State s = get(e);
+        if (s.anim == 0) return -1;
+        float t = (e.tickCount + partialTick - s.animStart) / length(s.anim);
+        return t < 0 || t > 1 ? -1 : t;
+    }
 
     public static State get(Entity e) { return STATES.computeIfAbsent(e.getId(), k -> new State()); }
 
